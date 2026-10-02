@@ -2,6 +2,10 @@
 
 Thanks for contributing :)
 
+The primary fork is [gar/Unexpected-Keyboard on Forgejo](https://forgejo.volt.local/gar/Unexpected-Keyboard), with `better-autocorrect` as its default branch.
+Forgejo access requires the home network or VPN.
+The `cdict` submodule uses a sibling repository URL, so clones obtain it from the same forge as the keyboard.
+
 ## Building the app
 
 The application uses Gradle and can be used with Android Studio, but using
