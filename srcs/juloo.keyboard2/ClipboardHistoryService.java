@@ -40,6 +40,16 @@ public final class ClipboardHistoryService
       _service.clear_history();
   }
 
+  /** Replace the system clipboard with [clip]. Returns [false] if the
+      service isn't running. */
+  public static boolean set_primary_clip(String clip)
+  {
+    if (_service == null)
+      return false;
+    _service._cm.setPrimaryClip(ClipData.newPlainText("", clip));
+    return true;
+  }
+
   /** Send the given string to the editor. */
   public static void paste(String clip)
   {
@@ -107,17 +117,21 @@ public final class ClipboardHistoryService
       _listener.on_clipboard_history_change();
   }
 
-  /** Add clipboard entries to the history, skipping consecutive duplicates and
-      empty strings. */
+  /** Add clipboard entries to the history, skipping empty strings. A clip
+      already in the history moves to the top, as happens when an older entry
+      is pasted through the system clipboard. */
   public synchronized void add_clip(String clip)
   {
     if (!Config.globalConfig().clipboard_history_enabled)
       return;
-    int size = _history.size();
-    if (clip.equals("") || (size > 0 && _history.get(0).content.equals(clip)))
+    if (clip.equals("") || (_history.size() > 0 && _history.get(0).content.equals(clip)))
       return;
-    if (size >= MAX_HISTORY_SIZE)
-      _history.remove(size - 1);
+    Iterator<HistoryEntry> it = _history.iterator();
+    while (it.hasNext())
+      if (it.next().content.equals(clip))
+        it.remove();
+    if (_history.size() >= MAX_HISTORY_SIZE)
+      _history.remove(_history.size() - 1);
     _history.add(0,new HistoryEntry(clip));
     if (_listener != null)
       _listener.on_clipboard_history_change();

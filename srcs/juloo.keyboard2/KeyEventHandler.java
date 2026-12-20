@@ -30,8 +30,8 @@ public final class KeyEventHandler
   /** Whether to force sending arrow keys to move the cursor when
       [setSelection] could be used instead. */
   boolean _move_cursor_force_fallback = false;
-  /** See [EditorConfig.paste_with_ctrl_alt_v]. */
-  boolean _paste_with_ctrl_alt_v = false;
+  /** See [EditorConfig.is_termux]. */
+  boolean _is_termux = false;
   /** Whether the space bar enters [Suggestions.autocorrect]. */
   boolean _space_bar_auto_complete = false;
   /** Remember the action that was handled. This is used by autocorrect. */
@@ -58,7 +58,7 @@ public final class KeyEventHandler
     _suggestions.started();
     _move_cursor_force_fallback =
       conf.editor_config.should_move_cursor_force_fallback;
-    _paste_with_ctrl_alt_v = conf.editor_config.paste_with_ctrl_alt_v;
+    _is_termux = conf.editor_config.is_termux;
     _space_bar_auto_complete = conf.space_bar_auto_complete;
     _last_action = null;
   }
@@ -148,7 +148,12 @@ public final class KeyEventHandler
   @Override
   public void paste_from_clipboard_pane(String content)
   {
-    send_text(content);
+    // Committed text reaches Termux's shell without bracketed paste, so a
+    // multi-line clip would run line by line. Let Termux paste it instead.
+    if (_is_termux && ClipboardHistoryService.set_primary_clip(content))
+      paste(android.R.id.paste);
+    else
+      send_text(content);
   }
 
   @Override
@@ -265,6 +270,14 @@ public final class KeyEventHandler
     conn.commitText(text, 1);
   }
 
+  /** Commit [text] without tracking it as typed, for control characters. */
+  void commit_raw_text(String text)
+  {
+    InputConnection conn = _recv.getCurrentInputConnection();
+    if (conn != null)
+      conn.commitText(text, 1);
+  }
+
   void replace_surrounding_text(int remove_before, int remove_after,
       String new_text)
   {
@@ -288,11 +301,11 @@ public final class KeyEventHandler
     conn.performContextMenuAction(id);
   }
 
-  /** Paste with the context menu action [id], or with the editor's own
-      shortcut when it ignores context menu actions. */
+  /** Paste with the context menu action [id], or with Termux's own shortcut,
+      which uses bracketed paste when the shell asks for it. */
   void paste(int id)
   {
-    if (_paste_with_ctrl_alt_v)
+    if (_is_termux)
       send_key_down_up(KeyEvent.KEYCODE_V,
           KeyEvent.META_CTRL_ON | KeyEvent.META_CTRL_LEFT_ON
           | KeyEvent.META_ALT_ON | KeyEvent.META_ALT_LEFT_ON);
@@ -311,13 +324,32 @@ public final class KeyEventHandler
       case SELECT_ALL: send_context_menu_action(android.R.id.selectAll); break;
       case SHARE: send_context_menu_action(android.R.id.shareText); break;
       case PASTE_PLAIN: paste(android.R.id.pasteAsPlainText); break;
-      case UNDO: send_context_menu_action(android.R.id.undo); break;
+      case UNDO:
+        // Ctrl+_ is undo in readline (bash), zsh and fish.
+        if (_is_termux)
+          commit_raw_text("\u001f");
+        else
+          send_context_menu_action(android.R.id.undo);
+        break;
       case REDO: send_context_menu_action(android.R.id.redo); break;
       case REPLACE: send_context_menu_action(android.R.id.replaceText); break;
       case ASSIST: send_context_menu_action(android.R.id.textAssist); break;
       case AUTOFILL: send_context_menu_action(android.R.id.autofill); break;
-      case DELETE_WORD: send_key_down_up(KeyEvent.KEYCODE_DEL, KeyEvent.META_CTRL_ON | KeyEvent.META_CTRL_LEFT_ON); break;
-      case FORWARD_DELETE_WORD: send_key_down_up(KeyEvent.KEYCODE_FORWARD_DEL, KeyEvent.META_CTRL_ON | KeyEvent.META_CTRL_LEFT_ON); break;
+      // Termux turns Ctrl+Backspace into ^H (delete one character) and
+      // Ctrl+Delete into an escape sequence shells don't bind. Alt+Backspace
+      // and Alt+D are the word deletions of readline, zsh and fish.
+      case DELETE_WORD:
+        if (_is_termux)
+          send_key_down_up(KeyEvent.KEYCODE_DEL, KeyEvent.META_ALT_ON | KeyEvent.META_ALT_LEFT_ON);
+        else
+          send_key_down_up(KeyEvent.KEYCODE_DEL, KeyEvent.META_CTRL_ON | KeyEvent.META_CTRL_LEFT_ON);
+        break;
+      case FORWARD_DELETE_WORD:
+        if (_is_termux)
+          send_key_down_up(KeyEvent.KEYCODE_D, KeyEvent.META_ALT_ON | KeyEvent.META_ALT_LEFT_ON);
+        else
+          send_key_down_up(KeyEvent.KEYCODE_FORWARD_DEL, KeyEvent.META_CTRL_ON | KeyEvent.META_CTRL_LEFT_ON);
+        break;
       case SELECTION_CANCEL: cancel_selection(); break;
       case SPACE_BAR: handle_space_bar(); break;
       case BACKSPACE: handle_backspace(); break;

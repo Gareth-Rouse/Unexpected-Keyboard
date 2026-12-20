@@ -22,9 +22,10 @@ public final class EditorConfig
   /** Workaround some apps which answers to [getExtractedText] but do not react
       to [setSelection] while returning [true]. */
   public boolean should_move_cursor_force_fallback = false;
-  /** Termux and its forks (Nix-on-Droid) ignore [performContextMenuAction]
-      but paste on Ctrl+Alt+V, using bracketed paste when the shell asks. */
-  public boolean paste_with_ctrl_alt_v = false;
+  /** Termux or one of its forks (Nix-on-Droid). They ignore
+      [performContextMenuAction] and expose no text to the keyboard, so editing
+      keys are sent as terminal shortcuts instead. */
+  public boolean is_termux = false;
 
   /** Autocapitalisation. */
   public int caps_mode; // Argument for [getCursorCapsMode()]
@@ -90,7 +91,7 @@ public final class EditorConfig
     }
     /* setSelection fallback */
     should_move_cursor_force_fallback = _should_move_cursor_force_fallback(info);
-    paste_with_ctrl_alt_v = info.packageName.startsWith("com.termux");
+    is_termux = info.packageName.startsWith("com.termux");
     /* Autocapitalisation */
     caps_mode = info.inputType & TextUtils.CAP_MODE_SENTENCES;
     caps_initially_enabled = (info.initialCapsMode != 0);
