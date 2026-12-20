@@ -54,6 +54,17 @@ public abstract class ListGroupPreference<E> extends PreferenceGroup
     return true;
   }
 
+  /** Whether to display the item for [_value]. Hidden items stay in the list
+      and keep their index. Used to filter long lists. */
+  boolean should_show_item(E _value)
+  {
+    return true;
+  }
+
+  /** Called every time the list changes, before the items are attached.
+      Preferences added here are displayed above the items. */
+  void on_attach_header() {}
+
   /** Called when an item is added or modified. [old_value] is [null] if the
       item is being added. */
   abstract void select(SelectionCallback<E> callback, E old_value);
@@ -176,10 +187,12 @@ public abstract class ListGroupPreference<E> extends PreferenceGroup
     if (!_attached)
       return;
     removeAll();
+    on_attach_header();
     int i = 0;
     for (E v : _values)
     {
-      addPreference(this.new Item(getContext(), i, v));
+      if (should_show_item(v))
+        addPreference(this.new Item(getContext(), i, v));
       i++;
     }
     _add_button = on_attach_add_button(_add_button);

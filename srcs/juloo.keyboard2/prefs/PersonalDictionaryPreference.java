@@ -4,6 +4,7 @@ import android.app.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.SharedPreferences;
+import android.preference.Preference;
 import android.util.AttributeSet;
 import android.view.View;
 import android.widget.EditText;
@@ -26,6 +27,9 @@ public class PersonalDictionaryPreference
   static final ListGroupPreference.Serializer<PersonalDictionary.Entry>
     SERIALIZER = new EntrySerializer();
 
+  /** Only entries matching this query are displayed. Empty shows all. */
+  String _query = "";
+
   public PersonalDictionaryPreference(Context context, AttributeSet attrs)
   {
     super(context, attrs);
@@ -38,6 +42,82 @@ public class PersonalDictionaryPreference
     List<PersonalDictionary.Entry> entries =
       load_from_preferences(KEY, prefs, null, SERIALIZER);
     return (entries != null) ? entries : new ArrayList<PersonalDictionary.Entry>();
+  }
+
+  @Override
+  boolean should_show_item(PersonalDictionary.Entry value)
+  {
+    return _query.isEmpty() || PersonalDictionary.entry_matches(value, _query);
+  }
+
+  @Override
+  void on_attach_header()
+  {
+    if (_values.isEmpty() && _query.isEmpty())
+      return;
+    addPreference(new SearchButton(getContext()));
+  }
+
+  void set_query(String q)
+  {
+    _query = q;
+    reattach();
+  }
+
+  /** Opens a dialog to filter the list by word or shortcut. Its summary
+      shows the current query and how many entries match. */
+  class SearchButton extends Preference
+  {
+    public SearchButton(Context ctx)
+    {
+      super(ctx);
+      setPersistent(false);
+      setTitle(R.string.pref_personal_dict_search);
+      int total = _values.size();
+      if (_query.isEmpty())
+      {
+        setSummary(ctx.getResources().getQuantityString(
+              R.plurals.pref_personal_dict_count, total, total));
+      }
+      else
+      {
+        int shown = 0;
+        for (PersonalDictionary.Entry e : _values)
+          if (should_show_item(e))
+            shown++;
+        setSummary(ctx.getString(R.string.pref_personal_dict_search_summary,
+              _query, shown, total));
+      }
+    }
+
+    @Override
+    protected void onClick()
+    {
+      final EditText input = new EditText(getContext());
+      input.setHint(R.string.pref_personal_dict_search_hint);
+      input.setSingleLine(true);
+      input.setText(_query);
+      input.setSelection(_query.length());
+      new AlertDialog.Builder(getContext())
+        .setTitle(R.string.pref_personal_dict_search)
+        .setView(input)
+        .setPositiveButton(android.R.string.ok,
+            new DialogInterface.OnClickListener(){
+              public void onClick(DialogInterface d, int which)
+              {
+                set_query(input.getText().toString().trim());
+              }
+            })
+        .setNeutralButton(R.string.pref_personal_dict_search_clear,
+            new DialogInterface.OnClickListener(){
+              public void onClick(DialogInterface d, int which)
+              {
+                set_query("");
+              }
+            })
+        .setNegativeButton(android.R.string.cancel, null)
+        .show();
+    }
   }
 
   String label_of_value(PersonalDictionary.Entry value, int i)

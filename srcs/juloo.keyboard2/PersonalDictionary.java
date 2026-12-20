@@ -112,6 +112,16 @@ public final class PersonalDictionary
     }
   }
 
+  /** Whether [e]'s word or shortcut contains [query], ignoring case and
+      with the same substitutions as the compiled dictionaries. An empty
+      query matches every entry. */
+  public static boolean entry_matches(Entry e, String query)
+  {
+    String q = normalized(query);
+    return normalized(e.word).contains(q)
+      || normalized(e.shortcut).contains(q);
+  }
+
   /** [w] lower-cased and transformed with the same character substitutions
       that were applied when building the compiled dictionaries. */
   static String normalized(String w)

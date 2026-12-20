@@ -145,6 +145,29 @@ public class PersonalDictionaryTest
   }
 
   @Test
+  public void search_matches_word_or_shortcut()
+  {
+    PersonalDictionary.Entry promo =
+      new PersonalDictionary.Entry("promo@garethrouse.com", "pp");
+    PersonalDictionary.Entry name =
+      new PersonalDictionary.Entry("Gareth Rouse", "GR");
+    PersonalDictionary.Entry cafe = new PersonalDictionary.Entry("Café", "");
+    // Substring of the word, case-insensitive.
+    assertTrue(PersonalDictionary.entry_matches(promo, "GARETHROUSE"));
+    assertTrue(PersonalDictionary.entry_matches(name, "rouse"));
+    // Shortcut, case-insensitive.
+    assertTrue(PersonalDictionary.entry_matches(promo, "PP"));
+    assertTrue(PersonalDictionary.entry_matches(name, "gr"));
+    // Diacritics are folded on both sides.
+    assertTrue(PersonalDictionary.entry_matches(cafe, "cafe"));
+    assertTrue(PersonalDictionary.entry_matches(cafe, "Café"));
+    assertFalse(PersonalDictionary.entry_matches(promo, "trash"));
+    assertFalse(PersonalDictionary.entry_matches(cafe, "pp"));
+    // Empty query matches everything.
+    assertTrue(PersonalDictionary.entry_matches(cafe, ""));
+  }
+
+  @Test
   public void empty_dictionary()
   {
     PersonalDictionary d = new PersonalDictionary(null);
