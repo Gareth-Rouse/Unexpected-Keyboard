@@ -30,6 +30,8 @@ public final class KeyEventHandler
   /** Whether to force sending arrow keys to move the cursor when
       [setSelection] could be used instead. */
   boolean _move_cursor_force_fallback = false;
+  /** See [EditorConfig.paste_with_ctrl_alt_v]. */
+  boolean _paste_with_ctrl_alt_v = false;
   /** Whether the space bar enters [Suggestions.autocorrect]. */
   boolean _space_bar_auto_complete = false;
   /** Remember the action that was handled. This is used by autocorrect. */
@@ -56,6 +58,7 @@ public final class KeyEventHandler
     _suggestions.started();
     _move_cursor_force_fallback =
       conf.editor_config.should_move_cursor_force_fallback;
+    _paste_with_ctrl_alt_v = conf.editor_config.paste_with_ctrl_alt_v;
     _space_bar_auto_complete = conf.space_bar_auto_complete;
     _last_action = null;
   }
@@ -285,17 +288,29 @@ public final class KeyEventHandler
     conn.performContextMenuAction(id);
   }
 
+  /** Paste with the context menu action [id], or with the editor's own
+      shortcut when it ignores context menu actions. */
+  void paste(int id)
+  {
+    if (_paste_with_ctrl_alt_v)
+      send_key_down_up(KeyEvent.KEYCODE_V,
+          KeyEvent.META_CTRL_ON | KeyEvent.META_CTRL_LEFT_ON
+          | KeyEvent.META_ALT_ON | KeyEvent.META_ALT_LEFT_ON);
+    else
+      send_context_menu_action(id);
+  }
+
   @SuppressLint("InlinedApi")
   void handle_editing_key(KeyValue.Editing ev)
   {
     switch (ev)
     {
       case COPY: if(_typedword.is_selection_not_empty()) send_context_menu_action(android.R.id.copy); break;
-      case PASTE: send_context_menu_action(android.R.id.paste); break;
+      case PASTE: paste(android.R.id.paste); break;
       case CUT: if(_typedword.is_selection_not_empty()) send_context_menu_action(android.R.id.cut); break;
       case SELECT_ALL: send_context_menu_action(android.R.id.selectAll); break;
       case SHARE: send_context_menu_action(android.R.id.shareText); break;
-      case PASTE_PLAIN: send_context_menu_action(android.R.id.pasteAsPlainText); break;
+      case PASTE_PLAIN: paste(android.R.id.pasteAsPlainText); break;
       case UNDO: send_context_menu_action(android.R.id.undo); break;
       case REDO: send_context_menu_action(android.R.id.redo); break;
       case REPLACE: send_context_menu_action(android.R.id.replaceText); break;
